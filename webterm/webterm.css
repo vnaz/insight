@@ -1,0 +1,171 @@
+/* webterm: page styles.
+ *
+ * The page never scrolls by itself: the terminal area (#main) and the floating buttons are
+ * pinned to the visible screen by layout() in webterm.js.
+ */
+
+/* ---------------------------------------------------------------- variables */
+
+:root {
+  color-scheme: dark;
+  /* --z undoes desktop browser zoom (Ctrl +/-), set by applyZoom(): px sizes stay physically fixed */
+  --z: 1;
+  /* floating button size follows the screen height (dvh shrinks when the soft keyboard opens) */
+  --btn: clamp(calc(32px * var(--z)), 6vh, calc(51px * var(--z)));
+  --gray: rgba(60, 60, 60, .75);
+  --blue: rgba(10, 100, 200, .85);
+  --green: rgba(20, 140, 70, .85);
+}
+
+@supports (height: 1dvh) {
+  :root {
+    --btn: clamp(calc(32px * var(--z)), 6dvh, calc(51px * var(--z)));
+  }
+}
+
+/* ---------------------------------------------------------------- page */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #c9d3de;   /* light, so the terminal's edges are visible */
+}
+
+/* No browser pinch-zoom anywhere (touch-action applies to all descendants);
+   a two-finger pinch over the terminal magnifies it instead (setMag in webterm.js). */
+html {
+  touch-action: pan-x pan-y;
+}
+
+/* ---------------------------------------------------------------- terminal area */
+
+#main {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+}
+
+/* Scrolls both ways when the terminal is bigger than the screen (wide cols, zoom).
+   Its padding is the background margin around the terminal (set by layout()). */
+#wrap {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  overflow: auto;
+  touch-action: pan-x pan-y;
+}
+
+/* Centred while smaller than the screen; the auto margins drop to 0 when it is bigger,
+   so it can still be scrolled to every edge. */
+#term {
+  flex: none;
+  margin: auto;
+}
+
+/* Only the exact rows x cols area is black; xterm's full-size viewport is see-through. */
+#term .xterm-viewport {
+  background: transparent !important;
+}
+
+#term .xterm-screen {
+  background: #000;
+  box-shadow: 0 0 0 1px #7a8696;
+}
+
+/* In touchpad mode nothing pans natively (xterm's own scroll area included): drags are wheel. */
+#wrap.padmode,
+#wrap.padmode * {
+  touch-action: none !important;
+}
+
+/* ---------------------------------------------------------------- cursor */
+
+/* xterm's own cursor is hidden; #cursor (drawCursor in webterm.js) is a thick solid white
+   underline over the cursor cell. Blinking toggles .cursor-off on #term. */
+#term .xterm-rows .xterm-cursor {
+  border-bottom: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+#cursor {
+  position: absolute;
+  z-index: 5;
+  display: none;
+  pointer-events: none;
+  background: #fff;
+}
+
+#term.cursor-off #cursor {
+  visibility: hidden;
+}
+
+/* ---------------------------------------------------------------- floating buttons */
+
+/* Round buttons in a row, centred at the bottom of the visible screen (placed by layout()). */
+.fab {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--btn);
+  height: var(--btn);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--gray);
+  color: #fff;
+  font: bold calc(var(--btn) * .3)/1 sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 calc(2px * var(--z)) calc(8px * var(--z)) rgba(0, 0, 0, .5);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.fab.on {
+  background: var(--blue);
+}
+
+.fab svg {
+  pointer-events: none;
+}
+
+/* size: a pill as wide as its "cols×rows" text */
+#sizebtn {
+  width: auto;
+  min-width: var(--btn);
+  padding: 0 calc(var(--btn) * .3);
+  border-radius: calc(var(--btn) / 2);
+  font-size: calc(var(--btn) * .32);
+}
+
+/* mouse: the icon shows the mode (off: crossed-out mouse, mouse, touchpad) */
+#mousebtn .slash,
+#mousebtn.touchpad .ico-mouse,
+#mousebtn:not(.touchpad) .ico-pad {
+  display: none;
+}
+
+#mousebtn.off .slash {
+  display: inline;
+}
+
+#mousebtn.touchpad {
+  background: var(--green);
+}
+
+/* cursor: green while "follow" mode is on (the view keeps the cursor centred) */
+#cursorbtn.follow:not(.on) {
+  background: var(--green);
+}
