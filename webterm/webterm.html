@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- data-cols: the server's default terminal width (it replaces the placeholder) -->
+<html data-cols="@cols">
+<head>
+  <meta charset="utf-8">
+  <!-- the page is dark already: stops Chrome's auto-dark mode from greying out the white cursor -->
+  <meta name="color-scheme" content="dark">
+  <!-- browser zoom off (it would also scale the floating buttons); pinch magnifies the terminal instead -->
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content">
+  <title>webterm</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css">
+  <link rel="stylesheet" href="webterm.css">
+</head>
+<body>
+  <div id="main">
+    <div id="wrap">
+      <div id="term"></div>
+    </div>
+  </div>
+
+  <!-- floating buttons, left to right -->
+
+  <!-- keyboard: tap = open / close the soft keyboard -->
+  <button id="kbdbtn" class="fab" aria-label="Keyboard">
+    <svg viewBox="0 0 24 24" width="62%" height="62%" fill="none" stroke="currentColor"
+         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="6" width="20" height="12" rx="2"/>
+      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6" stroke-width="2.2"/>
+    </svg>
+  </button>
+
+  <!-- mouse: tap = next mode (off / mouse / touchpad) -->
+  <button id="mousebtn" class="fab" aria-label="Mouse: off / on / touchpad">
+    <svg viewBox="0 0 24 24" width="58%" height="58%" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <g class="ico-mouse">
+        <rect x="6" y="3" width="12" height="18" rx="6"/>
+        <path d="M12 3v6"/>
+      </g>
+      <g class="ico-pad">
+        <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+        <path d="M3 15h18M12 15v5"/>
+        <circle cx="13.5" cy="9.5" r="1.6" fill="currentColor" stroke="none"/>
+      </g>
+      <path class="slash" d="M3 3l18 18" stroke-width="2.4"/>
+    </svg>
+  </button>
+
+  <!-- cursor: press and drag = arrow keys -->
+  <button id="cursorbtn" class="fab" aria-label="Hold and drag to move the cursor">
+    <svg viewBox="0 0 24 24" width="62%" height="62%" fill="none" stroke="currentColor"
+         stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2v5M12 17v5M2 12h5M17 12h5M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/>
+      <rect x="10" y="9.5" width="4" height="5" fill="currentColor" stroke="none"/>
+    </svg>
+  </button>
+
+  <!-- zoom: tap = next step, drag up / down = smooth, hold = type a value -->
+  <button id="zoombtn" class="fab" aria-label="Zoom">100%</button>
+
+  <!-- size: tap = type cols x rows -->
+  <button id="sizebtn" class="fab" aria-label="Terminal size (cols × rows)">cols×rows</button>
+
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
+  <script src="webterm.js"></script>
+</body>
+</html>
