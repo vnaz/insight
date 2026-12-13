@@ -1,9 +1,9 @@
-import sys, io, os, html, ast
+import sys, io, os, html, ast, shutil
 
 from insight import *
 from string import Template
 from http.server import SimpleHTTPRequestHandler, HTTPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, urlsplit, parse_qs, quote, unquote
 from codeop import CommandCompiler
 
 class WebServer(SimpleHTTPRequestHandler):
@@ -11,6 +11,7 @@ class WebServer(SimpleHTTPRequestHandler):
     folder = os.path.dirname(__file__)
     handlers = {}
     post = {}
+    text_types = {'', '.py', '.txt', '.md', '.json', '.html', '.css', '.js', '.toml', '.yml', '.yaml', '.ini', '.cfg', '.php', '.gitignore'}
     compile = CommandCompiler()
 
 
@@ -56,18 +57,14 @@ class WebServer(SimpleHTTPRequestHandler):
         self.send_header('Content-type', 'text/html')
         self.end_headers()
         
-        path = self.path.replace('/edit', '')
-        if path.startswith('/~'):
-            path = path.replace('/~', '%s\\' % self.folder)
-        else:
-            path = ".%s" % path
+        path = self.local_path('/edit')
         
         data = ''
         if os.path.exists(path) and os.path.isfile(path):
             data = open(path, 'r', encoding='utf-8').read()
         
         f = open('%s/edit.html' % self.folder, 'rb')
-        self.copyfile(f, self.wfile, lambda x: x.replace('@file', html.escape(data)))
+        self.copyfile(f, self.wfile, transform=lambda x: x.replace('@file', html.escape(data)))
     handlers['/edit'] = handler_edit
 
 
@@ -94,7 +91,9 @@ class WebServer(SimpleHTTPRequestHandler):
         sys.stdout = io.TextIOWrapper(self.wfile, encoding='utf-8', write_through=True)
         try:
             if (self.is_expression(code)):
-                print(eval(code))
+                result = eval(code)
+                if result is not None:
+                    print(result)
             else:
                 exec(code)
         finally:
@@ -107,34 +106,62 @@ class WebServer(SimpleHTTPRequestHandler):
     handlers['/repl'] = handler_repl
 
 
+    def local_path(self, prefix):
+        "Translates request URL to a path: /~ is the server's own folder, the rest is the current one"
+        path = unquote(urlsplit(self.path).path)
+        if path == prefix or path.startswith(prefix + '/'):
+            path = path[len(prefix):]
+        if path.startswith('/~'):
+            return os.path.join(self.folder, path[2:].lstrip('/'))
+        return ".%s" % (path or '/')
+
+
+    def list_folder(self, path):
+        "Writes folder contents as HTML page"
+        base = path[1:].strip('/')
+        rows = []
+        if base:
+            parent = base.rpartition('/')[0]
+            rows.append('<li class="dir"><a href="/fs/%s">..</a></li>' % quote(parent))
+
+        with os.scandir(path) as entries:
+            entries = sorted(entries, key=lambda e: (not e.is_dir(), e.name.lower()))
+
+        for entry in entries:
+            url = quote(("%s/%s" % (base, entry.name)).lstrip('/'))
+            name = html.escape(entry.name)
+            if entry.is_dir():
+                rows.append('<li class="dir"><a href="/fs/%s">%s/</a></li>' % (url, name))
+            else:
+                text = os.path.splitext(entry.name)[1].lower() in self.text_types
+                rows.append('<li><a href="/%s/%s">%s</a><span>%s bytes</span><a class="raw" href="/fs/%s">raw</a></li>'
+                            % ('edit' if text else 'fs', url, name, format(entry.stat().st_size, ','), url))
+
+        with open('%s/fs.html' % self.folder, 'r', encoding='utf-8') as f:
+            page = f.read()
+        page = page.replace('@path', html.escape('/' + base)).replace('@rows', '\n'.join(rows))
+
+        self.send_response(200)
+        self.send_header('Content-type', 'text/html; charset=utf-8')
+        self.end_headers()
+        self.write(page)
+
+
     def handler_fs(self):
         "Filesystem file/folder handler"
-        path = self.path = self.path.replace("/fs", "")
-        path = path
-
-        if path.startswith('/~'):
-            path = path.replace('/~', '%s\\' % self.folder)
-        else:
-            path = ".%s" % path
+        path = self.local_path('/fs')
 
         self.log("handler_fs %s" % path)
-        if (os.path.exists(path)):
-            self.send_response(200)
-        else:
-            self.send_response(404)
-            return
-
         if os.path.isdir(path):
-            f = self.list_directory(path)
+            self.list_folder(path)
         elif os.path.isfile(path):
+            self.send_response(200)
             self.send_header('Content-type', self.guess_type(path))
             self.end_headers()
-            f = open(path, 'rb')
-        
-        try:
-            self.copyfile(f, self.wfile)
-        finally:
-            f.close()
+            with open(path, 'rb') as f:
+                shutil.copyfileobj(f, self.wfile)
+        else:
+            self.send_error(404)
     handlers['/fs'] = handler_fs
 
 

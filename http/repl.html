@@ -1,32 +1,30 @@
-<html>
-    <head>
-        <title>Insight interaction</title>
-    </head>
-    <body>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>insight REPL</title>
+    <link rel="stylesheet" href="/~/style.css">
+</head>
+<body class="">
+    <header>
+        <b>insight</b>
+        <a href="/" class="on">REPL</a>
+        <a href="/fs">Files</a>
+    </header>
+    <main>
         <form method="post">
-            <textarea name="code" style="width: 100%; height: 40%;" id="edit">@code</textarea>
-            <center>
-                <input type="submit" value="Execute" />
-            </center>
-            <pre>@result</pre>
+            <div class="card">
+                <textarea name="code" spellcheck="false">@code</textarea>
+                <div class="bar">
+                    <span>Ctrl+Enter</span>
+                    <button type="submit">Run</button>
+                </div>
+            </div>
         </form>
-        <script src="/~/ace/ace.js" type="text/javascript" charset="utf-8"></script>
-        <script src="/~/ace/ext-textarea.js" type="text/javascript" charset="utf-8"></script>
-        <script src="/~/ace/ext-command_bar.js" type="text/javascript" charset="utf-8"></script>
-        <!-- <script src="/~/ace/ext-statusbar.js" type="text/javascript" charset="utf-8"></script> -->
-        <!-- <script src="/~/ace/ext-prompt.js" type="text/javascript" charset="utf-8"></script> -->
-        <script>
-            var ta = ace.require("ace/ext/textarea");
-            var editor = ta.transformTextarea(document.getElementById("edit"), {
-                mode: "python",
-                theme: "xcode",
-                wrap: true
-            })
-            // var StatusBar = ace.require("ace/ext/statusbar").StatusBar;
-            // var statusBar = new StatusBar(editor, document.body);
-            // editor.prompt("hello", {}, function() {
-            //     console.log(args);
-            // });
-        </script>
-    </body>
+        <pre>@result</pre>
+    </main>
+    <script src="/~/ace/ace.js"></script>
+    <script src="/~/editor.js"></script>
+</body>
 </html>

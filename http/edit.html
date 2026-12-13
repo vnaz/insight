@@ -1,24 +1,29 @@
-<html>
-    <head>
-        <title>Insight interaction</title>
-    </head>
-    <body>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>insight editor</title>
+    <link rel="stylesheet" href="/~/style.css">
+</head>
+<body class="tall">
+    <header>
+        <b>insight</b>
+        <a href="/">REPL</a>
+        <a href="/fs">Files</a>
+    </header>
+    <main>
         <form method="post">
-            <textarea name="code" style="width: 100%; height: 95%;" id="edit">@file</textarea>
-            <center>
-                <input type="submit" value="Save" />
-            </center>
+            <div class="card">
+                <textarea name="code" spellcheck="false">@file</textarea>
+                <div class="bar">
+                    <span>Ctrl+Enter</span>
+                    <button type="submit">Save</button>
+                </div>
+            </div>
         </form>
-        <script src="/~/ace/ace.js" type="text/javascript" charset="utf-8"></script>
-        <script src="/~/ace/ext-textarea.js" type="text/javascript" charset="utf-8"></script>
-        <script src="/~/ace/ext-command_bar.js" type="text/javascript" charset="utf-8"></script>
-        <script>
-            var ta = ace.require("ace/ext/textarea");
-            var editor = ta.transformTextarea(document.getElementById("edit"), {
-                mode: "python",
-                theme: "xcode",
-                wrap: true
-            })
-        </script>
-    </body>
+    </main>
+    <script src="/~/ace/ace.js"></script>
+    <script src="/~/editor.js"></script>
+</body>
 </html>

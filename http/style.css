@@ -1,0 +1,133 @@
+:root {
+    color-scheme: light dark;
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --text: #1c2128;
+    --muted: #68707c;
+    --line: #dfe3e8;
+    --accent: #2f6fed;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #16181d;
+        --card: #21252b;
+        --text: #e3e6eb;
+        --muted: #8b93a1;
+        --line: #343a44;
+        --accent: #4d8dff;
+    }
+}
+
+* { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 system-ui, "Segoe UI", sans-serif;
+}
+
+header {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    padding: 12px 24px;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+}
+
+header b { font-size: 17px; }
+
+header a { color: var(--muted); text-decoration: none; }
+
+header a:hover, header a.on { color: var(--accent); }
+
+main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+
+.card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+#code, textarea {
+    display: block;
+    width: 100%;
+    height: 45vh;
+    border: 0;
+    font: 14px/1.5 "Cascadia Code", Consolas, monospace;
+}
+
+textarea {
+    padding: 12px;
+    resize: vertical;
+    background: var(--card);
+    color: var(--text);
+}
+
+.tall #code, .tall textarea { height: calc(100vh - 210px); min-height: 240px; }
+
+.bar {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    align-items: center;
+    padding: 10px 12px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 13px;
+}
+
+button {
+    padding: 7px 22px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #fff;
+    font: 600 14px system-ui, "Segoe UI", sans-serif;
+    cursor: pointer;
+}
+
+button:hover { filter: brightness(1.1); }
+
+pre {
+    margin: 16px 0 0;
+    padding: 14px 16px;
+    overflow: auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font: 14px/1.5 "Cascadia Code", Consolas, monospace;
+}
+
+pre:empty { display: none; }
+
+pre pre { margin: 0; padding: 0; border: 0; }
+
+ul.card { margin: 0; padding: 0; list-style: none; }
+
+.card li {
+    display: flex;
+    gap: 16px;
+    align-items: baseline;
+    padding: 8px 16px;
+    border-top: 1px solid var(--line);
+}
+
+.card li:first-child { border-top: 0; }
+
+.card li:hover { background: var(--bg); }
+
+.card li a { color: var(--text); text-decoration: none; }
+
+.card li a:first-child { flex: 1; overflow-wrap: anywhere; }
+
+.card li.dir a { color: var(--accent); font-weight: 600; }
+
+.card li span, .card li a.raw { color: var(--muted); font-size: 13px; }
+
+h1 { margin: 0 0 12px; font-size: 16px; overflow-wrap: anywhere; }
