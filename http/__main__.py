@@ -77,7 +77,7 @@ class WebServer(SimpleHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-type', 'text/html')
         self.end_headers()
-        page = open('%s/repl.html' % self.folder, 'r').read()
+        page = open('%s/repl.html' % self.folder, 'r', encoding='utf-8').read()
         
         code = ''
         if 'code' in self.post:

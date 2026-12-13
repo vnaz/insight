@@ -1,4 +1,5 @@
 import sys, os, re
+from functools import cmp_to_key
 
 class Folder:
     """
@@ -58,11 +59,11 @@ class File:
 
     def contents(self):
         """Returns contents of the file"""
-        return open(self.Path, "r").read()
+        return open(self.Path, "r", encoding="utf-8", errors="replace").read()
 
     def filter(self, func):
         """Returns contents of the file"""
-        f = open(self.Path, "r")
+        f = open(self.Path, "r", encoding="utf-8", errors="replace")
         result = func(f)
         f.close()
         return result
@@ -122,7 +123,7 @@ class File:
         if func is not None and not hasattr(func, '__call__'):
             func = None
 
-        f = open(self.Path, "r")
+        f = open(self.Path, "r", encoding="utf-8", errors="replace")
         content = f.read()
 
         if regex is not None:
@@ -138,14 +139,14 @@ class File:
 
     def __iter__(self):
         if self.File is None:
-            self.File = open(self.Path, "r")
+            self.File = open(self.Path, "r", encoding="utf-8", errors="replace")
         for result in self.File:
             yield result
         self.File.close()
         self.File = None
 
     def __contains__(self, item):
-        return self.contain(item)
+        return self.contains(item)
 
     def __repr__(self):
         return self.Path
@@ -168,13 +169,13 @@ class Dict(dict):
             return getattr(super(Dict, self), item)
 
         result = Dict((), self, self._key_out, self._val_out)
-        for key, val in self.iteritems():
+        for key, val in self.items():
             result[key] = getattr(val, item, None)
         return result
 
     def __call__(self, *args, **kwargs):
         result = Dict((), self, self._key_out, self._val_out)
-        for key, val in self.iteritems():
+        for key, val in self.items():
             if hasattr(val, '__call__'):
                 try:
                     result[key] = val(*args, **kwargs)
@@ -218,7 +219,7 @@ class List(list):
         return result
 
     def sort(self, cmp=None, key=None, reverse=False):
-        return List(sorted(self, cmp, key, reverse), self._parent, self._out, self._pout)
+        return List(sorted(self, key=cmp_to_key(cmp) if cmp else key, reverse=reverse), self._parent, self._out, self._pout)
 
     def filter(self, func):
         result = List((), self, self._out, self._pout)

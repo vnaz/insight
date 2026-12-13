@@ -7,6 +7,6 @@ def __main__():
         try:
             import pyreadline3
         except ModuleNotFoundError:
-            print("You can try 'python -m pip readline3' to have terminal auto-cmpletions on windows")
+            print("You can try 'python -m pip install pyreadline3' to have terminal auto-completions on windows")
 
 __main__()
