@@ -92,11 +92,15 @@ class WebServer(SimpleHTTPRequestHandler):
 
         stdout = sys.stdout
         sys.stdout = io.TextIOWrapper(self.wfile, encoding='utf-8', write_through=True)
-        if (self.is_expression(code)):
-            print(eval(code))
-        else:
-            exec(code)
-        sys.stdout = stdout
+        try:
+            if (self.is_expression(code)):
+                print(eval(code))
+            else:
+                exec(code)
+        finally:
+            # detach, otherwise discarding the wrapper closes the response stream
+            sys.stdout.detach()
+            sys.stdout = stdout
 
         if (idx > 0):
             self.write(page[idx+7:])
