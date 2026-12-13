@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """webterm - a terminal in the browser with horizontal (finger) scrolling.
 
-Stdlib only. The shell runs in a PTY with a fixed, wide column count
+Stdlib only, except pywinpty on Windows. The shell runs in a PTY with a fixed, wide column count
 (lines are NOT wrapped to the screen width); the page lets you pan
 left/right with your finger like any wide web page, and scroll the
 scrollback vertically as usual.
@@ -14,26 +14,86 @@ Then open the printed URL (it contains a random access token).
 """
 import argparse
 import base64
-import fcntl
+import codecs
 import os
-import pwd
-import pty
 import queue
 import secrets
 import shutil
 import subprocess
 import sys
 import struct
-import termios
 import threading
 import json
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
+if os.name == "nt":
+    import winpty
+else:
+    import fcntl
+    import pwd
+    import pty
+    import termios
+
 SCROLLBACK_BYTES = 512 * 1024  # output replayed when the page (re)connects
 FOLDER = os.path.dirname(os.path.abspath(__file__))
 STATIC = {"/webterm.css": "text/css", "/webterm.js": "text/javascript"}  # served next to the page
+
+
+class UnixPty:
+    """Command running in a Unix pseudo terminal"""
+
+    def __init__(self, argv, env, cols, rows):
+        self.pid, self.fd = pty.fork()
+        if self.pid == 0:  # child
+            try:
+                os.execvpe(argv[0], argv, env)
+            finally:
+                os._exit(127)
+        self.resize(cols, rows)
+
+    def read(self):
+        """Returns next output bytes, b"" once the command has finished"""
+        try:
+            return os.read(self.fd, 65536)
+        except OSError:  # EIO once the child exits
+            return b""
+
+    def write(self, data):
+        while data:
+            data = data[os.write(self.fd, data):]
+
+    def resize(self, cols, rows):
+        # The kernel sends SIGWINCH to the foreground process group.
+        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+
+    def close(self):
+        os.close(self.fd)
+        os.waitpid(self.pid, 0)
+
+
+class WindowsPty:
+    """Command running in a Windows pseudo console (pywinpty)"""
+
+    def __init__(self, argv, env, cols, rows):
+        self.process = winpty.PtyProcess.spawn(argv, env=env, dimensions=(rows, cols))
+        self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
+
+    def read(self):
+        try:
+            return self.process.read(65536).encode("utf-8")
+        except (EOFError, OSError):
+            return b""
+
+    def write(self, data):
+        self.process.write(self.decoder.decode(data))
+
+    def resize(self, cols, rows):
+        self.process.setwinsize(rows, cols)
+
+    def close(self):
+        self.process.close(force=True)
 
 
 class Session:
@@ -45,34 +105,20 @@ class Session:
         self.lock = threading.Lock()
         self.subs = set()
         self.buf = bytearray()
-        self.fd = None
-        self.pid = None
+        self.pty = None
 
     def ensure_running(self):
         with self.lock:
-            if self.fd is not None:
+            if self.pty is not None:
                 return
-            pid, fd = pty.fork()
-            if pid == 0:  # child
-                os.environ["TERM"] = "xterm-256color"
-                os.environ["COLORTERM"] = "truecolor"
-                try:
-                    os.execvp(self.argv[0], self.argv)
-                finally:
-                    os._exit(127)
-            self.pid, self.fd = pid, fd
+            env = dict(os.environ, TERM="xterm-256color", COLORTERM="truecolor")
+            backend = WindowsPty if os.name == "nt" else UnixPty
+            self.pty = backend(self.argv, env, self.cols, self.rows)
             self.buf.clear()
-            self._apply_winsize()
-            threading.Thread(target=self._reader, args=(fd, pid), daemon=True).start()
+            threading.Thread(target=self._reader, args=(self.pty,), daemon=True).start()
 
-    def _reader(self, fd, pid):
-        while True:
-            try:
-                data = os.read(fd, 65536)
-            except OSError:  # EIO once the child exits
-                data = b""
-            if not data:
-                break
+    def _reader(self, terminal):
+        while data := terminal.read():
             with self.lock:
                 self.buf += data
                 if len(self.buf) > SCROLLBACK_BYTES:
@@ -80,12 +126,11 @@ class Session:
                 for q in self.subs:
                     q.put(("out", data))
         try:
-            os.close(fd)
-            os.waitpid(pid, 0)
+            terminal.close()
         except OSError:
             pass
         with self.lock:
-            self.fd = self.pid = None
+            self.pty = None
             for q in self.subs:
                 q.put(("exit", b""))
 
@@ -102,24 +147,16 @@ class Session:
             self.subs.discard(q)
 
     def write(self, data):
-        fd = self.fd
-        if fd is None:
-            return
-        while data:
-            n = os.write(fd, data)
-            data = data[n:]
+        terminal = self.pty
+        if terminal is not None:
+            terminal.write(data)
 
     def resize(self, cols, rows):
         self.cols = max(20, min(int(cols), 2000))
         self.rows = max(5, min(int(rows), 500))
         with self.lock:
-            self._apply_winsize()
-
-    def _apply_winsize(self):
-        if self.fd is not None:
-            # The kernel sends SIGWINCH to the foreground process group.
-            fcntl.ioctl(self.fd, termios.TIOCSWINSZ,
-                        struct.pack("HHHH", self.rows, self.cols, 0, 0))
+            if self.pty is not None:
+                self.pty.resize(self.cols, self.rows)
 
 
 def make_handler(session, token):
@@ -247,16 +284,22 @@ def login_shell():
     return shell or "/bin/sh"
 
 
+def default_command():
+    if os.name == "nt":
+        return [shutil.which("pwsh") or shutil.which("powershell") or os.environ["COMSPEC"]]
+    return [login_shell(), "-l"]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=7681)
     ap.add_argument("--cols", type=int, default=200, help="initial terminal width (changeable in the page)")
     ap.add_argument("-o", "--open", action="store_true", help="open the page in the browser on start")
-    ap.add_argument("command", nargs="*", help="command to run (default: your login shell, -l)")
+    ap.add_argument("command", nargs="*", help="command to run (default: your login shell, PowerShell on Windows)")
     args = ap.parse_args()
 
-    argv = args.command or [login_shell(), "-l"]
+    argv = args.command or default_command()
     token = secrets.token_urlsafe(16)
     session = Session(argv, args.cols)
     server = ThreadingHTTPServer((args.host, args.port), make_handler(session, token))
