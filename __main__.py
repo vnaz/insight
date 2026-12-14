@@ -1,7 +1,7 @@
 """
 python -m insight            start in the saved mode (asks on the first run)
 python -m insight --setup    choose the mode again
-python -m insight <mode>     start a mode once: python, http, term, ttk, webterm, void
+python -m insight <mode>     start a mode once: python, http, ptk, ttk, webterm, void, vim, hy, ai
 """
 import code
 import importlib
@@ -21,10 +21,13 @@ CONFIG = os.path.join(os.path.expanduser("~"), ".insight.json")
 MODES = {
     "python": "plain Python prompt with the base classes (default)",
     "http": "web interface on http://localhost:8080",
-    "term": "terminal interface (prompt_toolkit)",
+    "ptk": "terminal interface (prompt_toolkit)",
     "ttk": "terminal code viewer (pyTermTk)",
     "webterm": "shell in the browser (http://localhost:7681)",
     "void": "Void, a Vim-like terminal editor (downloaded on first use)",
+    "vim": "pyvim, a Vim clone written in Python",
+    "hy": "Hy prompt, a Lisp dialect of Python",
+    "ai": "chat with AI models through duck.ai",
 }
 
 

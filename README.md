@@ -31,9 +31,12 @@ On the first run, `python -m insight` asks how you want to work and remembers th
 |---|---|---|
 | `python -m insight python` | Python prompt with the core classes (default) | `pyreadline3` on Windows (optional); nothing elsewhere |
 | `python -m insight http` | Web REPL, file browser and editor | nothing |
-| `python -m insight term` | Terminal interface (experimental) | `prompt_toolkit`, `pygments` |
+| `python -m insight ptk` | Terminal interface (experimental) | `prompt_toolkit`, `pygments` |
 | `python -m insight ttk` | Terminal code editor | `pyTermTk`, `pygments` |
 | `python -m insight void` | [Void](https://github.com/public-space/void) text editor, in the current folder | its source (with `git`); `windows-curses` on Windows |
+| `python -m insight vim` | [pyvim](https://pypi.org/project/pyvim/) editor | `pyvim` |
+| `python -m insight hy` | [Hy](https://github.com/hylang/hy) prompt | `hy` |
+| `python -m insight ai` | Terminal chat through [duck.ai](https://duck.ai) | [Zai-Kun/duck.ai](https://github.com/Zai-Kun/duck.ai) source (with `git`), `aiohttp` |
 | `python -m insight webterm` | Your shell in the browser | `pywinpty` on Windows; nothing on Linux and macOS |
 
 `python -m insight --setup` asks again.
@@ -95,7 +98,7 @@ Pick a file in the browser on the left and edit it, with syntax highlighting. Th
 
 Binary files and files that are not UTF-8 open read-only.
 
-## Terminal interface (`term`)
+## Terminal interface (`ptk`)
 
 An early prototype built on `prompt_toolkit`, with a list, an editor pane and a status line. Ctrl+Q exits.
 
@@ -118,6 +121,31 @@ python -m insight.void notes.txt  # open a file
 
 [Void](https://github.com/public-space/void) is a separate Apache 2.0 project with Vim-like keys. On first use it is downloaded into `void/src/`, at the commit set in `void/__init__.py`. Ctrl+F opens its file finder. Running commands in its built-in terminal (Ctrl+T) does not work on Windows.
 
+## pyvim editor (`vim`)
+
+```bash
+python -m insight.vim notes.txt
+```
+
+[pyvim](https://pypi.org/project/pyvim/) is a Vim clone written in Python. `:q` exits.
+
+## Hy (`hy`)
+
+```bash
+python -m insight.hy            # Hy prompt
+python -m insight.hy file.hy    # run a program
+```
+
+[Hy](https://github.com/hylang/hy) is a Lisp dialect that runs on Python. The core classes are available with `(import insight [Folder])`. The `hy/` folder must not get an `__init__.py`, or it would hide the Hy package.
+
+## AI chat (`ai`)
+
+```bash
+python -m insight.ai
+```
+
+A terminal chat using [Zai-Kun/duck.ai](https://github.com/Zai-Kun/duck.ai), an unofficial client for DuckDuckGo's AI chat. Your messages are sent to DuckDuckGo. It relies on an undocumented interface last updated in the library in October 2024, so it may not work.
+
 ## Project layout
 
 ```
@@ -126,10 +154,13 @@ __main__.py    start menu
 deps.py        installs a front end's requirements on first use
 parser/        rule-based text parser
 http/          web interface
-term/          prompt_toolkit interface
+ptk/          prompt_toolkit interface
 ttk/           pyTermTk editor
 webterm/       browser terminal
 void/          downloads and runs the Void editor
+vim/           runs the pyvim editor
+hy/            runs the Hy prompt
+ai/            chat through duck.ai
 ```
 
 ## Adding a front end
@@ -147,4 +178,4 @@ void/          downloads and runs the Void editor
 
 3. Add it to `MODES` in `__main__.py`.
 
-Do not add an `__init__.py` to `http/`: it would hide Python's built-in `http` package for anything run from the project folder.
+Do not add an `__init__.py` to `http/` or `hy/`: it would hide the `http` or `hy` package for anything run from the project folder.
