@@ -6,7 +6,7 @@
     <title>insight REPL</title>
     <link rel="stylesheet" href="/~/style.css">
 </head>
-<body class="">
+<body class="repl">
     <header>
         <b>insight</b>
         <a href="/" class="on">REPL</a>
@@ -14,17 +14,49 @@
     </header>
     <main>
         <form method="post">
+            <input type="hidden" name="token" value="@token">
             <div class="card">
                 <textarea name="code" spellcheck="false">@code</textarea>
                 <div class="bar">
-                    <span>Ctrl+Enter</span>
+                    <!-- <span class="hint">Ctrl+Enter: run &middot; Alt+Enter: run line</span> -->
                     <button type="submit">Run</button>
                 </div>
             </div>
         </form>
-        <pre>@result</pre>
+        <div id="splitter" title="Drag to resize, double click for 50/50"></div>
+        <section class="output">
+            <div class="tabs">
+                <button type="button" class="on" data-tab="result" title="Alt+Left">Result</button>
+                <button type="button" data-tab="source" title="Alt+Right">Input</button>
+                <div class="history">
+                    <button type="button" id="prev" title="Previous (Ctrl+Left)">&#9664;</button>
+                    <span id="position"></span>
+                    <button type="button" id="next" title="Next (Ctrl+Right)">&#9654;</button>
+                </div>
+                <button type="button" id="replace" class="action" title="Replace editor with this input" aria-label="Replace editor with this input">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>
+                    </svg>
+                </button>
+                <button type="button" id="append" class="action" title="Append this input to editor" aria-label="Append this input to editor">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 6h16M4 11h10M4 16h7M18 13v8M14 17h8"/>
+                    </svg>
+                </button>
+                <button type="button" id="clear" title="Delete from history (Ctrl+Del)" aria-label="Delete from history">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>
+                    </svg>
+                </button>
+            </div>
+            <!-- filled from the history by editor.js -->
+            <pre class="source" hidden></pre>
+            <pre class="result"></pre>
+        </section>
     </main>
+    <script type="application/json" id="history">@history</script>
     <script src="/~/ace/ace.js"></script>
+    <script src="/~/ace/ext-static_highlight.js"></script>
     <script src="/~/editor.js"></script>
 </body>
 </html>

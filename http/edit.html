@@ -14,16 +14,22 @@
     </header>
     <main>
         <form method="post">
+            <input type="hidden" name="token" value="@token">
+            <h1>@path</h1>
             <div class="card">
-                <textarea name="code" spellcheck="false">@file</textarea>
+                <textarea name="code" spellcheck="false" data-path="@path">@file</textarea>
                 <div class="bar">
-                    <span>Ctrl+Enter</span>
+                    <select id="syntax" aria-label="Syntax" hidden></select>
+                    <span>@status</span>
+                    <span class="hint">Ctrl+S</span>
                     <button type="submit">Save</button>
+                    <button type="submit" id="run" formaction="/" title="Run in REPL" @run>&#9654; Run</button>
                 </div>
             </div>
         </form>
     </main>
     <script src="/~/ace/ace.js"></script>
+    <script src="/~/ace/ext-modelist.js"></script>
     <script src="/~/editor.js"></script>
 </body>
 </html>

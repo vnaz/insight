@@ -6,6 +6,7 @@
     --muted: #68707c;
     --line: #dfe3e8;
     --accent: #2f6fed;
+    --mono: "Cascadia Code", "Cascadia Mono", Consolas, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -27,7 +28,7 @@ body {
     margin: 0;
     background: var(--bg);
     color: var(--text);
-    font: 15px/1.5 system-ui, "Segoe UI", sans-serif;
+    font: 15px/1.5 var(--mono);
 }
 
 header {
@@ -45,7 +46,7 @@ header a { color: var(--muted); text-decoration: none; }
 
 header a:hover, header a.on { color: var(--accent); }
 
-main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+main { padding: clamp(8px, 2vw, 24px); }
 
 .card {
     background: var(--card);
@@ -59,7 +60,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px; }
     width: 100%;
     height: 45vh;
     border: 0;
-    font: 14px/1.5 "Cascadia Code", Consolas, monospace;
+    font: 14px/1.5 var(--mono);
 }
 
 textarea {
@@ -82,13 +83,24 @@ textarea {
     font-size: 13px;
 }
 
+select {
+    margin-right: auto;
+    max-width: 50%;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--card);
+    color: var(--text);
+    font: 14px var(--mono);
+}
+
 button {
     padding: 7px 22px;
     border: 0;
     border-radius: 6px;
     background: var(--accent);
     color: #fff;
-    font: 600 14px system-ui, "Segoe UI", sans-serif;
+    font: 600 14px var(--mono);
     cursor: pointer;
 }
 
@@ -101,7 +113,7 @@ pre {
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: 10px;
-    font: 14px/1.5 "Cascadia Code", Consolas, monospace;
+    font: 14px/1.5 var(--mono);
 }
 
 pre:empty { display: none; }
@@ -131,3 +143,74 @@ ul.card { margin: 0; padding: 0; list-style: none; }
 .card li span, .card li a.raw { color: var(--muted); font-size: 13px; }
 
 h1 { margin: 0 0 12px; font-size: 16px; overflow-wrap: anywhere; }
+
+/* phones: give the space to the content */
+@media (max-width: 600px) {
+    header { gap: 16px; padding: 10px 12px; }
+    .card li { flex-wrap: wrap; gap: 12px; padding: 10px 12px; }
+    .card li a:first-child { flex-basis: 100%; }
+    .bar .hint { display: none; }
+}
+
+.history { display: flex; gap: 4px; align-items: center; margin-left: auto; color: var(--muted); font-size: 13px; }
+
+.tabs .history button { padding: 4px 8px; border: 0; }
+
+button:disabled { opacity: .35; cursor: default; }
+
+/* REPL: editor above, output below, both fill the window */
+.repl { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+.repl main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+.repl form { flex: var(--split, .5) 1 0; min-height: 0; }
+
+.repl form .card { display: flex; flex-direction: column; height: 100%; }
+
+.repl #code, .repl textarea[name=code] { flex: 1; height: auto; min-height: 0; resize: none; }
+
+#splitter {
+    flex: none;
+    height: 14px;
+    cursor: row-resize;
+    touch-action: none;
+    background: linear-gradient(var(--line), var(--line)) center / 48px 4px no-repeat;
+}
+
+#splitter:hover { background-image: linear-gradient(var(--accent), var(--accent)); }
+
+.output {
+    flex: calc(1 - var(--split, .5)) 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.tabs { display: flex; align-items: center; border-bottom: 1px solid var(--line); padding: 0 8px; }
+
+.tabs button {
+    padding: 8px 14px;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
+}
+
+.tabs button.on { border-bottom-color: var(--accent); color: var(--text); }
+
+.tabs .action, .tabs #clear { padding: 8px; line-height: 0; }
+
+.tabs .history + .action { margin-left: 12px; }
+
+.output pre { flex: 1; min-height: 0; margin: 0; border: 0; border-radius: 0; }
+
+.output pre:empty { display: block; }
+
+/* highlighted Input: keep the font, background and scrolling of the panel */
+.output pre.source > div { background: none; }
+
+.output pre.source .ace_static_highlight { font: inherit; white-space: pre; }

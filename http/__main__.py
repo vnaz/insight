@@ -1,4 +1,4 @@
-import sys, io, os, html, ast, shutil
+import sys, io, os, re, html, ast, json, shutil, secrets, textwrap, traceback
 
 from insight import *
 from string import Template
@@ -11,8 +11,12 @@ class WebServer(SimpleHTTPRequestHandler):
     folder = os.path.dirname(__file__)
     handlers = {}
     post = {}
-    text_types = {'', '.py', '.txt', '.md', '.json', '.html', '.css', '.js', '.toml', '.yml', '.yaml', '.ini', '.cfg', '.php', '.gitignore'}
+    token = secrets.token_urlsafe(16)  # required by every POST
+    max_edit = 2 * 1024 * 1024
+    max_history = 100
     compile = CommandCompiler()
+    # variables of the REPL, kept between runs; __name__ lets run files start their main block
+    namespace = dict(globals(), __name__='__main__')
 
 
     @staticmethod
@@ -51,58 +55,141 @@ class WebServer(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
 
+    def read_text(self, path):
+        "Returns contents of a file the editor can safely save back, None for binary or large files"
+        if os.path.getsize(path) > self.max_edit:
+            return None
+        with open(path, 'rb') as f:
+            data = f.read()
+        if b'\0' in data:
+            return None
+        try:
+            return data.decode('utf-8')
+        except UnicodeDecodeError:
+            return None
+
+
+    def save_text(self, path, text):
+        "Writes editor contents to the file, keeping its line endings"
+        root = os.path.realpath('.')
+        if os.path.commonpath([root, os.path.realpath(path)]) != root:
+            raise PermissionError("only files inside %s can be saved" % root)
+        old = self.read_text(path) if os.path.isfile(path) else ''
+        if old is None:
+            raise ValueError("not a text file")
+        text = text.replace('\r\n', '\n')  # browsers submit CRLF
+        if '\r\n' in old:
+            text = text.replace('\n', '\r\n')
+        with open(path, 'wb') as f:
+            f.write(text.encode('utf-8'))
+
+
     def handler_edit(self):
         "Edit file handler"
-        self.send_response(200)
-        self.send_header('Content-type', 'text/html')
-        self.end_headers()
-        
         path = self.local_path('/edit')
-        
+        status = ''
+        if self.command == 'POST':
+            try:
+                self.save_text(path, self.post.get('code', [''])[0])
+                status = 'Saved'
+            except (OSError, ValueError) as e:
+                status = 'Not saved: %s' % e
+
         data = ''
-        if os.path.exists(path) and os.path.isfile(path):
-            data = open(path, 'r', encoding='utf-8').read()
-        
-        f = open('%s/edit.html' % self.folder, 'rb')
-        self.copyfile(f, self.wfile, transform=lambda x: x.replace('@file', html.escape(data)))
+        if os.path.isfile(path):
+            data = self.read_text(path)
+            if data is None:
+                return self.send_error(415, "Not a text file")
+
+        with open('%s/edit.html' % self.folder, 'r', encoding='utf-8') as f:
+            page = f.read()
+        values = {
+            'token': self.token,
+            'path': html.escape(path),
+            'status': html.escape(status),
+            'run': '' if path.lower().endswith(('.py', '.pyw')) else 'hidden',
+            # the HTML parser drops one newline right after <textarea>
+            'file': '\n' + html.escape(data),
+        }
+        page = re.sub('@(token|path|status|file|run)', lambda m: values[m.group(1)], page)
+
+        self.send_response(200)
+        self.send_header('Content-type', 'text/html; charset=utf-8')
+        self.end_headers()
+        self.write(page)
     handlers['/edit'] = handler_edit
+
+
+    def history(self):
+        "The _history_ variable of the REPL: list of (result, input), oldest first"
+        if not isinstance(self.namespace.get('_history_'), list):
+            self.namespace['_history_'] = []
+        return self.namespace['_history_']
+
+
+    def execute(self, source):
+        "Runs the code, returns everything it printed (HTML) or the traceback"
+        self.namespace['self'] = self
+        buffer = io.BytesIO()
+        stdout = sys.stdout
+        sys.stdout = io.TextIOWrapper(buffer, encoding='utf-8', newline='\n', write_through=True)
+        try:
+            if (self.is_expression(source)):
+                result = eval(source, self.namespace)
+                if result is not None:
+                    print(result)
+            else:
+                exec(source, self.namespace)
+        except Exception:
+            print(html.escape(traceback.format_exc()))
+        finally:
+            sys.stdout.flush()
+            output = buffer.getvalue().decode('utf-8', 'replace')
+            sys.stdout = stdout
+        return output
+
+
+    def delete_history(self, index):
+        "Removes one item of _history_"
+        history = self.history()
+        if index.isdigit() and int(index) < len(history):
+            del history[int(index)]
+            self.send_response(204)
+            self.end_headers()
+        else:
+            self.send_error(404, "No such history item")
 
 
     def handler_repl(self):
         "REPL page handler"
         self.log("handler_repl")
+        if 'delete' in self.post:
+            return self.delete_history(self.post['delete'][0])
+
+        code = self.post.get('code', [''])[0]
+        # "run" holds the selected part when only that has to be executed
+        source = textwrap.dedent(self.post.get('run', [code])[0].replace('\r\n', '\n'))
+        self.history()
+        if source.strip():
+            result = self.execute(source)
+            history = self.history()  # the code may have changed it
+            history.append((result, source))
+            del history[:-self.max_history]
+
+        with open('%s/repl.html' % self.folder, 'r', encoding='utf-8') as f:
+            page = f.read()
+        values = {
+            'token': self.token,
+            'code': html.escape(code),
+            # "<" is escaped so the data cannot close its <script> element
+            'history': json.dumps(self.history(), default=str).replace('<', '\\u003c'),
+        }
+
         self.send_response(200)
-        self.send_header('Content-type', 'text/html')
+        self.send_header('Content-type', 'text/html; charset=utf-8')
         self.end_headers()
-        page = open('%s/repl.html' % self.folder, 'r', encoding='utf-8').read()
-        
-        code = ''
-        if 'code' in self.post:
-            code = self.post['code'][0]
-        page = page.replace('@code', html.escape(code))
-
-        idx = page.find("@result")
-        if (idx > 0):
-            self.write(page[:idx])
-        else:
-            self.write(page)
-
-        stdout = sys.stdout
-        sys.stdout = io.TextIOWrapper(self.wfile, encoding='utf-8', write_through=True)
-        try:
-            if (self.is_expression(code)):
-                result = eval(code)
-                if result is not None:
-                    print(result)
-            else:
-                exec(code)
-        finally:
-            # detach, otherwise discarding the wrapper closes the response stream
-            sys.stdout.detach()
-            sys.stdout = stdout
-
-        if (idx > 0):
-            self.write(page[idx+7:])
+        # one pass, so placeholders inside the code (decorators like @code) stay as they are
+        self.write(re.sub('@(token|code|history)', lambda m: values[m.group(1)], page))
     handlers['/repl'] = handler_repl
 
 
@@ -133,9 +220,10 @@ class WebServer(SimpleHTTPRequestHandler):
             if entry.is_dir():
                 rows.append('<li class="dir"><a href="/fs/%s">%s/</a></li>' % (url, name))
             else:
-                text = os.path.splitext(entry.name)[1].lower() in self.text_types
-                rows.append('<li><a href="/%s/%s">%s</a><span>%s bytes</span><a class="raw" href="/fs/%s">raw</a></li>'
-                            % ('edit' if text else 'fs', url, name, format(entry.stat().st_size, ','), url))
+                text = self.read_text(entry.path) is not None
+                button = '<a class="raw" href="/edit/%s">edit</a>' % url if text else ''
+                rows.append('<li><a href="/%s/%s">%s</a><span>%s bytes</span>%s<a class="raw" href="/fs/%s">raw</a></li>'
+                            % ('edit' if text else 'fs', url, name, format(entry.stat().st_size, ','), button, url))
 
         with open('%s/fs.html' % self.folder, 'r', encoding='utf-8') as f:
             page = f.read()
@@ -176,6 +264,10 @@ class WebServer(SimpleHTTPRequestHandler):
 
     def handle_request(self):
         "Base request handler"
+        # a foreign host name means another site is pointing its domain at this server
+        if self.server.server_address[0] == '127.0.0.1' and \
+                urlsplit('//' + self.headers.get('Host', '')).hostname not in ('localhost', '127.0.0.1'):
+            return self.send_error(403, "Unknown host")
         try:
             for handler in self.handlers:
                 if self.path.startswith(handler):
@@ -191,7 +283,9 @@ class WebServer(SimpleHTTPRequestHandler):
         self.log("do_POST: %s" % self.path)
 
         nbytes = int(self.headers.get('content-length'))
-        self.post = parse_qs(self.rfile.read(nbytes).decode('utf-8'))
+        self.post = parse_qs(self.rfile.read(nbytes).decode('utf-8'), keep_blank_values=True)
+        if not secrets.compare_digest(self.post.get('token', [''])[0].encode(), self.token.encode()):
+            return self.send_error(403, "Reload the page and try again")
 
         # from email.parser import BytesParser
         # msg = BytesParser(policy=default).parsebytes(b"Content-Type: " + content_type_header.encode() + b"\r\n\r\n" + raw_bytes)
