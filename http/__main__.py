@@ -1,4 +1,4 @@
-import sys, io, os, re, html, ast, json, shutil, secrets, textwrap, traceback
+import sys, io, os, re, html, ast, json, shutil, secrets, textwrap, traceback, pkgutil, rlcompleter
 
 from insight import *
 from string import Template
@@ -191,6 +191,38 @@ class WebServer(SimpleHTTPRequestHandler):
         # one pass, so placeholders inside the code (decorators like @code) stay as they are
         self.write(re.sub('@(token|code|history)', lambda m: values[m.group(1)], page))
     handlers['/repl'] = handler_repl
+
+
+    def completions(self, line):
+        "What completion offers at the end of the line, as in the Python interpreter"
+        module = re.match(r'\s*(?:import|from)\s+(\w*)$', line)
+        if module:
+            names = set(sys.builtin_module_names)
+            names.update(m.name for m in pkgutil.iter_modules())
+            return sorted(n for n in names if n.startswith(module.group(1)))
+
+        word = re.search(r'[\w.]*$', line).group()
+        if not word:
+            return []
+        completer = rlcompleter.Completer(self.namespace)
+        matches = []
+        while (match := completer.complete(word, len(matches))) is not None:
+            matches.append(match)
+        # the editor replaces only the part after the last dot
+        return [m[word.rfind('.') + 1:] for m in matches]
+
+
+    def handler_complete(self):
+        "Autocompletion of the REPL, answers with a JSON list"
+        # completion evaluates attributes, so only POST, which has its token checked
+        if self.command != 'POST':
+            return self.send_error(405)
+        body = json.dumps(self.completions(self.post.get('line', [''])[0])).encode('utf-8')
+        self.send_response(200)
+        self.send_header('Content-type', 'application/json')
+        self.end_headers()
+        self.write(body)
+    handlers['/complete'] = handler_complete
 
 
     def local_path(self, prefix):

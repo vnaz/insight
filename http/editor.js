@@ -31,6 +31,33 @@
         editor.setValue(area.value, -1);
         editor.focus();
 
+        // REPL: Ctrl+Space completes from the variables of the server, like the Python prompt
+        if (!path) {
+            ace.require("ace/ext/language_tools");
+            editor.setOptions({enableBasicAutocompletion: true, enableLiveAutocompletion: false});
+            editor.completers = [{
+                identifierRegexps: [/[\w\u00A2-\uFFFF]/],
+                getCompletions: function (ed, session, pos, prefix, callback) {
+                    var line = session.getLine(pos.row).slice(0, pos.column);
+                    fetch("/complete", {
+                        method: "POST",
+                        body: new URLSearchParams({token: form.elements.token.value, line: line})
+                    }).then(function (response) {
+                        if (!response.ok) {
+                            throw new Error(response.statusText);
+                        }
+                        return response.json();
+                    }).then(function (names) {
+                        callback(null, names.map(function (name, i) {
+                            return {value: name, score: names.length - i};
+                        }));
+                    }).catch(function () {
+                        callback(null, []);
+                    });
+                }
+            }];
+        }
+
         // syntax selector (edit page), the choice is remembered for each file
         var select = document.getElementById("syntax");
         if (select) {
