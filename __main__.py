@@ -1,7 +1,7 @@
 """
 python -m insight            start in the saved mode (asks on the first run)
 python -m insight --setup    choose the mode again
-python -m insight <mode>     start a mode once: python, http, term, ttk, webterm
+python -m insight <mode>     start a mode once: python, http, term, ttk, webterm, void
 """
 import code
 import importlib
@@ -24,6 +24,7 @@ MODES = {
     "term": "terminal interface (prompt_toolkit)",
     "ttk": "terminal code viewer (pyTermTk)",
     "webterm": "shell in the browser (http://localhost:7681)",
+    "void": "Void, a Vim-like terminal editor (downloaded on first use)",
 }
 
 
