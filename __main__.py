@@ -1,49 +1,30 @@
 """
 python -m insight            start in the saved mode (asks on the first run)
 python -m insight --setup    choose the mode again
-python -m insight <mode>     start a mode once: python, http, ptk, ttk, webterm, void, vim, hy, ai
+python -m insight <mode>     start a mode once: python, http, ppt, ttk, webterm, hy, ai
+python -m insight ppt [vim|ide] [file ...]    ppt can start the vim or ide editor right away
 """
 import code
 import importlib
-import json
 import os
 import runpy
 import sys
 
 import insight
-from insight.deps import missing, require
+from insight.deps import load_config, missing, require, save_config
 
 # Tab completion and history in the plain prompt, built in outside Windows
 REQUIREMENTS = {"readline": "pyreadline3"} if os.name == "nt" else {}
 
-CONFIG = os.path.join(os.path.expanduser("~"), ".insight.json")
-
 MODES = {
     "python": "plain Python prompt with the base classes (default)",
     "http": "web interface on http://localhost:8080",
-    "ptk": "terminal interface (prompt_toolkit)",
+    "ppt": "python prompt with completion (ptpython), editors vim and ide",
     "ttk": "terminal code viewer (pyTermTk)",
     "webterm": "shell in the browser (http://localhost:7681)",
-    "void": "Void, a Vim-like terminal editor (downloaded on first use)",
-    "vim": "pyvim, a Vim clone written in Python",
     "hy": "Hy prompt, a Lisp dialect of Python",
     "ai": "chat with AI models through duck.ai",
 }
-
-
-def load_config():
-    try:
-        with open(CONFIG, encoding="utf-8") as f:
-            config = json.load(f)
-    except (OSError, ValueError):
-        return {}
-    return config if isinstance(config, dict) else {}
-
-
-def save_config(**values):
-    config = dict(load_config(), **values)
-    with open(CONFIG, "w", encoding="utf-8") as f:
-        json.dump(config, f)
 
 
 def load_mode():
@@ -95,11 +76,11 @@ def python_prompt():
     code.interact(banner="insight: Folder, File, List, Dict", local=namespace, exitmsg="")
 
 
-def start(mode):
+def start(mode, extra=()):
     if mode == "python":
         python_prompt()
     else:
-        sys.argv[1:] = []  # the front end must not parse our arguments
+        sys.argv[1:] = extra  # the front end must not parse our other arguments
         runpy.run_module("insight." + mode, run_name="__main__", alter_sys=True)
 
 
@@ -108,7 +89,7 @@ def main(args):
     if setup:
         save_config(skip_completion=False)
     if args and not setup:
-        if len(args) > 1 or args[0] not in MODES:
+        if args[0] not in MODES or (len(args) > 1 and args[0] != "ppt"):
             sys.exit(__doc__.strip())
         mode, first_time = args[0], False
     else:
@@ -130,7 +111,7 @@ def main(args):
         save_config(mode=mode)
         print("Saved. Change it with: python -m insight --setup")
 
-    start(mode)
+    start(mode, args[1:] if mode == "ppt" and args and not setup else [])
 
 
 if __name__ == "__main__":

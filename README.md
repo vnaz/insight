@@ -31,10 +31,8 @@ On the first run, `python -m insight` asks how you want to work and remembers th
 |---|---|---|
 | `python -m insight python` | Python prompt with the core classes (default) | `pyreadline3` on Windows (optional); nothing elsewhere |
 | `python -m insight http` | Web REPL, file browser and editor | nothing |
-| `python -m insight ptk` | Terminal interface (experimental) | `prompt_toolkit`, `pygments` |
+| `python -m insight ppt` | Python prompt ([ptpython](https://github.com/prompt-toolkit/ptpython)), vim and ide editors | `ptpython`, `pyvim`, asked when needed |
 | `python -m insight ttk` | Terminal code editor | `pyTermTk`, `pygments` |
-| `python -m insight void` | [Void](https://github.com/public-space/void) text editor, in the current folder | its source (with `git`); `windows-curses` on Windows |
-| `python -m insight vim` | [pyvim](https://pypi.org/project/pyvim/) editor | `pyvim` |
 | `python -m insight hy` | [Hy](https://github.com/hylang/hy) prompt | `hy` |
 | `python -m insight ai` | Terminal chat through [duck.ai](https://duck.ai) | [Zai-Kun/duck.ai](https://github.com/Zai-Kun/duck.ai) source (with `git`), `aiohttp` |
 | `python -m insight webterm` | Your shell in the browser | `pywinpty` on Windows; nothing on Linux and macOS |
@@ -98,9 +96,51 @@ Pick a file in the browser on the left and edit it, with syntax highlighting. Th
 
 Binary files and files that are not UTF-8 open read-only.
 
-## Terminal interface (`ptk`)
+## Python prompt and editors (`ppt`)
 
-An early prototype built on `prompt_toolkit`, with a list, an editor pane and a status line. Ctrl+Q exits.
+```bash
+python -m insight.ppt                  # ptpython prompt, or the ide editor if ptpython is not installed
+python -m insight.ppt vim notes.txt    # vim editor
+python -m insight.ppt ide              # ide editor
+```
+
+[ptpython](https://github.com/prompt-toolkit/ptpython) is an improved Python prompt with completion, syntax highlighting and multiline editing. It starts with `Folder`, `File`, `List` and `Dict` already available. [pyvim](https://pypi.org/project/pyvim/) is a Vim clone written in Python, `:q` exits. The `ide` is an editor of our own in the `ppt/ide/` folder, a separate project with its own requirements (`prompt_toolkit`, `pygments`), also started with `python -m insight.ppt.ide [folder|file]`. See below. ptpython and pyvim are optional: when one is needed and missing, `ppt` asks whether to install it. A refusal is remembered in `~/.insight.json`, and `python -m insight.ppt ptpython` or `vim` asks again.
+
+The prompt prints these commands when it starts. They are written with a colon:
+
+- `?: name` shows the documentation of a name, for example `?: Folder` or `?: Folder.sort`.
+- `e: [file]` edits code in the editor (a full screen editor with Python highlighting) and runs it in the prompt. Without a file it starts with an empty temporary one. Ctrl+S saves and runs a `.py` file, Ctrl+Q cancels.
+- `e: ?name` opens the file where a name is defined, at its line, without running it, for example `e: ?Folder`.
+- `vim: [file]` and `ide:` start the two editors from the prompt.
+
+### The ide
+
+A terminal version of the VSCode layout for the current folder: a menu bar (File, Edit, View, Help), the folder tree on the left, the editor with syntax highlighting, a bottom panel with a terminal or a Python REPL, and a status line. F2 (Help, Shortcuts) opens a popup with every key for each part of the window. It scrolls and shrinks with the terminal. The keys of the actions at the top (open, save, find, copy and so on) can be changed there: select one, press Enter, then the new key (Ctrl with a letter, or a function key); R sets it back. Changed keys are saved in `~/.insight.json`. The ide has no colours of its own for the background, it uses the colours of your terminal.
+
+| Key | Action |
+|---|---|
+| F1 | Command list: type to filter, Enter runs, Esc closes |
+| F2 | Shortcuts: all keys, change them |
+| F10 | Menu bar |
+| Ctrl+N / Ctrl+O / Ctrl+S | New file / open a file / save (asks for a name for a new file; Save As is in the File menu) |
+| Ctrl+Z / Ctrl+Y | Undo / redo |
+| Ctrl+X / Ctrl+C / Ctrl+V / Ctrl+A | Cut / copy / paste / select all (Shift with the arrows or the mouse selects; without a selection cut and copy take the line) |
+| Ctrl+F / F4 / Ctrl+G | Find in the file as you type (Enter or Down next, Up previous, Esc closes) / find next / go to line |
+| F3 | Change the syntax highlighting |
+| Ctrl+E | Show or hide the folder tree |
+| Ctrl+B | Show or hide the list of open files (Delete closes one) |
+| Ctrl+W | Close the file |
+| F7 | Search in the files of the folder; Alt+R regex, Alt+C match case, Alt+W whole word (the same in Find) |
+| Ctrl+T | Show or hide the terminal |
+| Ctrl+R | Show or hide the Python REPL, in the same place as the terminal. Enter runs the code once it is finished (a block ends with an empty line), Alt+Enter adds a new line, Tab completes names (the `ide` variable is the editor itself, for example `ide.editor.buffer.text`) |
+| Ctrl+Tab or F6 | Move between the left side, the editor and the bottom panel (many terminals send Ctrl+Tab as a plain Tab, use F6 there) |
+| Ctrl+Q | Exit (asks when there are unsaved changes) |
+
+The keys of the tree, open files, search, terminal and REPL go to that window, and hide it when the cursor is already in it.
+
+In the folder tree use the arrows, Enter to open or fold, F5 to read the folders again. The terminal runs one command at a time in the shell (`cd` and `cls` are built in), Ctrl+C stops it, Esc goes back to the editor. Programs which ask for input or draw the screen do not work in it. Files must be UTF-8 text up to 5 MB. Colours are made for a dark terminal.
+
+A line starting with `e:`, `vim:` or `ide:` is always taken as a command, so a Python annotation such as `e: int` is not available in this prompt.
 
 ## Shell in the browser (`webterm`)
 
@@ -111,23 +151,6 @@ python -m insight.webterm --port 7681 --cols 200 --open
 ```
 
 It runs your login shell, or PowerShell on Windows, and prints a link containing a random access token. Anyone with that link has a shell on your machine. The page loads `xterm.js` from a CDN, so the browser needs internet access.
-
-## Void editor (`void`)
-
-```bash
-python -m insight.void            # start screen, files of the current folder
-python -m insight.void notes.txt  # open a file
-```
-
-[Void](https://github.com/public-space/void) is a separate Apache 2.0 project with Vim-like keys. On first use it is downloaded into `void/src/`, at the commit set in `void/__init__.py`. Ctrl+F opens its file finder. Running commands in its built-in terminal (Ctrl+T) does not work on Windows.
-
-## pyvim editor (`vim`)
-
-```bash
-python -m insight.vim notes.txt
-```
-
-[pyvim](https://pypi.org/project/pyvim/) is a Vim clone written in Python. `:q` exits.
 
 ## Hy (`hy`)
 
@@ -154,11 +177,10 @@ __main__.py    start menu
 deps.py        installs a front end's requirements on first use
 parser/        rule-based text parser
 http/          web interface
-ptk/          prompt_toolkit interface
+ppt/           ptpython prompt, vim editor
+ppt/ide/       editor on prompt_toolkit
 ttk/           pyTermTk editor
 webterm/       browser terminal
-void/          downloads and runs the Void editor
-vim/           runs the pyvim editor
 hy/            runs the Hy prompt
 ai/            chat through duck.ai
 ```
